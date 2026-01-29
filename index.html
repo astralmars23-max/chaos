@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Madden Chaos Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0a0a0c;
+            color: #f4f4f5;
+            overflow-x: hidden;
+        }
+
+        .slot-blur {
+            filter: blur(4px);
+            opacity: 0.5;
+            transform: translateY(10px);
+        }
+
+        .slot-container {
+            transition: all 0.1s ease-in-out;
+        }
+
+        .roster-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0a0c;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-6xl mx-auto space-y-8">
+        
+        <!-- HEADER -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-white/5 pb-8">
+            <div class="space-y-1">
+                <h1 class="text-3xl font-black tracking-tight text-white flex items-center gap-3">
+                    <i class="fas fa-th-large text-blue-500"></i>
+                    CHAOS ENGINE
+                </h1>
+                <p class="text-sm text-zinc-500 font-medium uppercase tracking-widest">Single Team Roster Randomizer</p>
+            </div>
+            
+            <div class="hidden md:block">
+                <span class="text-[10px] font-bold text-zinc-600 uppercase tracking-[0.2em] border border-white/10 px-3 py-1 rounded-full">
+                    Draft Mode Active
+                </span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- SLOT MACHINE HUB -->
+            <div class="lg:col-span-5 space-y-6">
+                <div class="bg-zinc-900/40 rounded-3xl p-8 border border-white/5 backdrop-blur-md sticky top-8 overflow-hidden shadow-2xl">
+                    
+                    <div class="space-y-4 mb-8">
+                        <!-- Position Slot -->
+                        <div class="bg-black/60 border border-white/5 rounded-2xl p-6 relative overflow-hidden h-32 flex flex-col justify-center">
+                            <p class="text-[10px] font-black text-blue-500 uppercase tracking-[0.2em] mb-2">Drafting Position</p>
+                            <div id="display-pos" class="text-3xl font-black slot-container text-white">???</div>
+                        </div>
+
+                        <!-- Attribute Slot -->
+                        <div class="bg-black/60 border border-white/5 rounded-2xl p-6 relative overflow-hidden h-32 flex flex-col justify-center">
+                            <p class="text-[10px] font-black text-zinc-500 uppercase tracking-[0.2em] mb-2">Chaos Rule</p>
+                            <div id="display-attr" class="text-xl font-bold slot-container text-white">???</div>
+                            <div id="display-range" class="text-lg font-medium text-blue-400 mt-1 slot-container">???</div>
+                        </div>
+                    </div>
+
+                    <button id="spinBtn" onclick="startSpin()" class="w-full py-10 rounded-2xl bg-white border-white text-black font-black text-2xl tracking-tighter transition-all flex flex-col items-center justify-center gap-3 hover:bg-zinc-200 active:scale-[0.98] shadow-2xl">
+                        <i id="spinIcon" class="fas fa-random text-2xl"></i>
+                        <span id="spinText">PULL LEVER</span>
+                    </button>
+
+                    <div id="lockIndicator" class="hidden mt-6 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center gap-3">
+                        <div class="p-1.5 bg-emerald-500 rounded-full shrink-0">
+                            <i class="fas fa-check text-[10px] text-black"></i>
+                        </div>
+                        <p class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Locked to Roster</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center justify-center gap-6 pt-4">
+                    <button onclick="resetRoster()" class="text-zinc-600 hover:text-red-400 flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest transition-colors">
+                        <i class="fas fa-trash-alt"></i> Reset Roster
+                    </button>
+                </div>
+            </div>
+
+            <!-- ROSTER GRID -->
+            <div class="lg:col-span-7 space-y-8 pb-20" id="rosterContainer">
+                <!-- Sections will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const POSITIONS = [
+            { id: 'qb', name: 'Quarterback', side: 'Offense' },
+            { id: 'hb', name: 'Halfback', side: 'Offense' },
+            { id: 'wr1', name: 'Wide Receiver 1', side: 'Offense' },
+            { id: 'wr2', name: 'Wide Receiver 2', side: 'Offense' },
+            { id: 'te', name: 'Tight End', side: 'Offense' },
+            { id: 'lt', name: 'Left Tackle', side: 'Offense' },
+            { id: 'lg', name: 'Left Guard', side: 'Offense' },
+            { id: 'c', name: 'Center', side: 'Offense' },
+            { id: 'rg', name: 'Right Guard', side: 'Offense' },
+            { id: 'rt', name: 'Right Tackle', side: 'Offense' },
+            { id: 'le', name: 'Left End', side: 'Defense' },
+            { id: 're', name: 'Right End', side: 'Defense' },
+            { id: 'dt1', name: 'Defensive Tackle 1', side: 'Defense' },
+            { id: 'dt2', name: 'Defensive Tackle 2', side: 'Defense' },
+            { id: 'lolb', name: 'Left OLB', side: 'Defense' },
+            { id: 'rolb', name: 'Right OLB', side: 'Defense' },
+            { id: 'mlb', name: 'Middle Linebacker', side: 'Defense' },
+            { id: 'cb1', name: 'Cornerback 1', side: 'Defense' },
+            { id: 'cb2', name: 'Cornerback 2', side: 'Defense' },
+            { id: 'fs', name: 'Free Safety', side: 'Defense' },
+            { id: 'ss', name: 'Strong Safety', side: 'Defense' },
+            { id: 'k', name: 'Kicker', side: 'Special Teams' },
+            { id: 'p', name: 'Punter', side: 'Special Teams' }
+        ];
+
+        const ATTRIBUTES = [
+            { name: 'Alphabet Trap', ranges: ['A-H', 'I-P', 'Q-Z'] },
+            { name: 'Blueprint', ranges: ['90+ OVR', '80-89 OVR', 'Under 79 OVR'] },
+            { name: 'The Flash', ranges: ['95+ SPD', '90-94 SPD', 'Under 89 SPD'] },
+            { name: 'Age Gap', ranges: ['Rookie (21-23)', 'Prime (24-29)', 'Vet (30+)'] },
+            { name: 'Anchor', ranges: ['90+ STR', '80-89 STR', 'Under 79 STR'] },
+            { name: 'User Choice', ranges: ['Any Player'] }
+        ];
+
+        let roster = {};
+        let isRolling = false;
+
+        function init() {
+            renderRoster();
+        }
+
+        function startSpin() {
+            if (isRolling) return;
+            
+            const filledIds = Object.keys(roster);
+            const available = POSITIONS.filter(p => !filledIds.includes(p.id));
+            
+            if (available.length === 0) return;
+
+            isRolling = true;
+            document.getElementById('lockIndicator').classList.add('hidden');
+            document.getElementById('spinBtn').disabled = true;
+            document.getElementById('spinBtn').classList.add('opacity-50', 'cursor-not-allowed');
+            document.getElementById('spinText').innerText = 'SELECTING...';
+            document.getElementById('spinIcon').classList.add('fa-spin');
+
+            const finalPos = available[Math.floor(Math.random() * available.length)];
+            const finalAttr = ATTRIBUTES[Math.floor(Math.random() * ATTRIBUTES.length)];
+            const finalRange = finalAttr.ranges[Math.floor(Math.random() * finalAttr.ranges.length)];
+
+            let counter = 0;
+            const max = 35;
+            const interval = setInterval(() => {
+                const tempPos = POSITIONS[Math.floor(Math.random() * POSITIONS.length)];
+                const tempAttr = ATTRIBUTES[Math.floor(Math.random() * ATTRIBUTES.length)];
+                
+                const posEl = document.getElementById('display-pos');
+                const attrEl = document.getElementById('display-attr');
+                const rangeEl = document.getElementById('display-range');
+
+                posEl.innerText = tempPos.name;
+                attrEl.innerText = tempAttr.name;
+                rangeEl.innerText = tempAttr.ranges[Math.floor(Math.random() * tempAttr.ranges.length)];
+
+                posEl.classList.add('slot-blur');
+                attrEl.classList.add('slot-blur');
+                rangeEl.classList.add('slot-blur');
+
+                counter++;
+                if (counter >= max) {
+                    clearInterval(interval);
+                    finalize(finalPos, finalAttr, finalRange);
+                }
+            }, 100);
+        }
+
+        function finalize(pos, attr, range) {
+            const posEl = document.getElementById('display-pos');
+            const attrEl = document.getElementById('display-attr');
+            const rangeEl = document.getElementById('display-range');
+
+            posEl.classList.remove('slot-blur');
+            attrEl.classList.remove('slot-blur');
+            rangeEl.classList.remove('slot-blur');
+
+            posEl.innerText = pos.name;
+            attrEl.innerText = attr.name;
+            rangeEl.innerText = range;
+
+            roster[pos.id] = `${attr.name}: ${range}`;
+            
+            isRolling = false;
+            document.getElementById('spinBtn').disabled = false;
+            document.getElementById('spinBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+            document.getElementById('spinText').innerText = 'PULL LEVER';
+            document.getElementById('spinIcon').classList.remove('fa-spin');
+            document.getElementById('lockIndicator').classList.remove('hidden');
+
+            renderRoster();
+        }
+
+        function renderRoster() {
+            const container = document.getElementById('rosterContainer');
+            container.innerHTML = '';
+
+            const sides = ['Offense', 'Defense', 'Special Teams'];
+            
+            sides.forEach(side => {
+                const sidePositions = POSITIONS.filter(p => p.side === side);
+                const filledCount = sidePositions.filter(p => roster[p.id]).length;
+
+                const section = document.createElement('div');
+                section.className = 'space-y-4';
+                
+                section.innerHTML = `
+                    <h2 class="text-xs font-black tracking-[0.3em] text-zinc-500 uppercase px-1 flex items-center gap-3">
+                        <span class="w-2 h-2 rounded-full bg-zinc-800"></span>
+                        ${side} — ${filledCount} / ${sidePositions.length}
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        ${sidePositions.map(pos => {
+                            const detail = roster[pos.id];
+                            return `
+                                <div class="flex items-center justify-between p-5 rounded-xl border roster-card ${detail ? 'bg-zinc-900 border-white/10 shadow-lg ring-1 ring-white/5' : 'bg-transparent border-white/[0.03] opacity-30'}">
+                                    <div class="flex-1 min-w-0 mr-3">
+                                        <p class="text-[9px] font-black uppercase tracking-widest mb-1 ${detail ? 'text-blue-400' : 'text-zinc-600'}">
+                                            ${pos.name}
+                                        </p>
+                                        <p class="font-black truncate ${detail ? 'text-white text-sm' : 'text-zinc-800 italic text-sm'}">
+                                            ${detail ? detail : 'Empty Slot'}
+                                        </p>
+                                    </div>
+                                    <div class="flex-shrink-0 p-2.5 rounded-lg ${detail ? 'bg-blue-500/10' : 'bg-white/[0.02]'}">
+                                        <i class="fas ${detail ? 'fa-check text-blue-500' : 'fa-shield-alt text-zinc-900'}"></i>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                container.appendChild(section);
+            });
+        }
+
+        function resetRoster() {
+            if (isRolling) return;
+            if (confirm(`Clear all picks for this team?`)) {
+                roster = {};
+                renderRoster();
+                document.getElementById('display-pos').innerText = '???';
+                document.getElementById('display-attr').innerText = '???';
+                document.getElementById('display-range').innerText = '???';
+                document.getElementById('lockIndicator').classList.add('hidden');
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
+
